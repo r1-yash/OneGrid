@@ -1,0 +1,30 @@
+# Everything you need to change to run OneGrid for yourself is in this file.
+
+# Decides which date counts as "today". The sources keep their own calendar dates.
+timezone = "UTC"
+
+# Colours are [level 1, level 2, level 3, level 4].
+# Thresholds are the lowest daily count that reaches each of those levels.
+[combined]
+light = ["#9be9a8", "#40c463", "#30a14e", "#216e39"]
+dark = ["#0e4429", "#006d32", "#26a641", "#39d353"]
+
+# Each [sources.NAME] block is loaded from onegrid/sources/NAME.py.
+# Blocks are drawn in this order in the breakdown view.
+[sources.github]
+enabled = true
+label = "GitHub"
+unit = "contributions"
+username = "r1-yash"
+thresholds = [1, 2, 4, 7]
+light = ["#9be9a8", "#40c463", "#30a14e", "#216e39"]
+dark = ["#0e4429", "#006d32", "#26a641", "#39d353"]
+
+[sources.leetcode]
+enabled = true
+label = "LeetCode"
+unit = "submissions"
+username = "maybe_yashh"
+thresholds = [1, 2, 4, 7]
+light = ["#ffd08a", "#f89f1b", "#c96a04", "#85400a"]
+dark = ["#5e3508", "#94530a", "#d17c12", "#ffb340"]

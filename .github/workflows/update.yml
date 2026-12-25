@@ -1,0 +1,57 @@
+name: Update heatmap
+
+on:
+  schedule:
+    # Just after the UTC day ends, and off the hour, when GitHub's queue is busiest.
+    - cron: "17 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-heatmap
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # The output branch holds the SVGs and last good data, and shares no history with main.
+      - name: Open the output branch
+        run: |
+          found=0
+          git ls-remote --exit-code --heads origin output || found=$?
+          if [ "$found" = 0 ]; then
+            git fetch origin output
+            git worktree add -B output output origin/output
+          elif [ "$found" = 2 ]; then
+            git worktree add --orphan -b output output
+          else
+            exit "$found"
+          fi
+
+      - name: Fetch and draw
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m onegrid --output output
+
+      # Also runs if the step above failed, because it can report a stale source after drawing.
+      - name: Publish if anything changed
+        if: success() || failure()
+        working-directory: output
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "Nothing changed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "Update heatmap"
+          git push origin output
