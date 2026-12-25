@@ -23,5 +23,5 @@ label = "LeetCode"
 unit = "submissions"
 username = "maybe_yashh"
 thresholds = [1, 2, 4, 7]
-light = ["#ffc078", "#f89f1b", "#c96a04", "#85400a"]
-dark = ["#703a0c", "#a35a0c", "#d17c12", "#ffb340"]
+light = ["#d8b9ff", "#b07cf7", "#8250df", "#512a97"]
+dark = ["#3c1e70", "#6e40c9", "#a371f7", "#d8b9ff"]

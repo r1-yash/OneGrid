@@ -1,6 +1,6 @@
 # OneGrid
 
-One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub profile README. GitHub days are green, LeetCode days are orange, and days with both are split between the two. It updates daily with GitHub Actions and needs no server or personal token.
+One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub profile README. GitHub days are green, LeetCode days are purple, and days with both are split between the two. It updates daily with GitHub Actions and needs no server or personal token.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/r1-yash/OneGrid/output/combined-dark.svg">
@@ -71,5 +71,4 @@ So activity from the same evening or early morning can land on different dates. 
 - Streaks only look at the 53 weeks shown.
 - GitHub turns off scheduled workflows in public repos after 60 days without repository activity. If the heatmap stops updating, re-enable the workflow in the Actions tab.
 - With three or more sources, a day shows its two highest levels.
-- Green and orange can be hard to tell apart with red-green colour blindness. The colours can be changed in `config.toml`.
 - README images can't have tooltips, so exact daily counts aren't shown.
