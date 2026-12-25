@@ -87,18 +87,67 @@ def test_saved_data_for_another_username_is_ignored(tmp_path):
     assert store.load(tmp_path, "github", "b") is None
 
 
-GREENS, ORANGES = ["g1", "g2", "g3", "g4"], ["o1", "o2", "o3", "o4"]
+def day(levels):
+    svg = render._day(0, 0, levels, ["gh", "lc"], render.THEMES["light"])
+    return list(ET.fromstring(f"<g>{svg}</g>"))
 
 
-@pytest.mark.parametrize("levels, colours, dashed", [
-    ([2, 0], ["g2"], False),
-    ([0, 3], ["o3"], False),
-    ([2, 3], ["g2", "o3"], False),       # both sources split the cell
-    ([2, None], ["g2"], True),           # half known, half unknown
-    ([None, 0], [], True),
-    ([0, 0], [render.THEMES["light"]["empty"]], False),
+def radius(shape):
+    """The radius of a circle, or of a half dot's arc."""
+    return float(shape.get("r") or shape.get("d").split("A")[1].split()[0])
+
+
+@pytest.mark.parametrize("levels, colours, rings", [
+    ([2, 0], ["gh"], 0),
+    ([0, 3], ["lc"], 0),
+    ([2, 3], ["gh", "lc"], 0),         # both sources split the dot
+    ([2, None], ["gh"], 1),            # half known, half unknown
+    ([None, 2], ["lc"], 1),
+    ([None, 0], [], 1),
+    ([0, 0], [render.THEMES["light"]["empty"]], 0),
 ])
-def test_a_day_shows_every_active_source(levels, colours, dashed):
-    day = ET.fromstring(f"<g>{render._day(0, 0, levels, [GREENS, ORANGES], render.THEMES['light'])}</g>")
-    assert [e.get("fill") for e in day if e.get("fill") != "none"] == colours
-    assert any(e.get("stroke-dasharray") for e in day) == dashed
+def test_a_day_shows_every_active_source(levels, colours, rings):
+    shapes = day(levels)
+    assert [e.get("fill") for e in shapes if e.get("fill") != "none"] == colours
+    assert sum(e.get("stroke") is not None for e in shapes) == rings
+
+
+def test_higher_levels_are_bigger_and_brighter():
+    dots = [day([level, 0])[0] for level in range(5)]
+    sizes = [radius(e) for e in dots]
+    glow = [float(e.get("fill-opacity", 1)) for e in dots[1:]]
+    assert sizes == sorted(set(sizes)) and glow == sorted(set(glow))
+
+
+def test_halves_of_a_split_day_keep_their_own_size():
+    left, right = day([1, 4])
+    assert radius(left) == radius(day([1, 0])[0])
+    assert radius(right) == radius(day([0, 4])[0])
+
+
+def test_figures_are_shapes_and_not_text(tmp_path, feed):
+    app.build(CONFIG, tmp_path, TODAY)
+    for text in svgs(tmp_path).values():
+        labels = [e.text for e in ET.fromstring(text).iter("{http://www.w3.org/2000/svg}text")]
+        assert "ACTIVE DAYS" in labels
+        assert not any(c.isdigit() for label in labels for c in label)
+
+
+def test_everything_is_visible_without_animation(tmp_path, feed):
+    app.build(CONFIG, tmp_path, TODAY)
+    for text in svgs(tmp_path).values():
+        style = text.split("<style>")[1].split("</style>")[0]
+        still, motion = style.split("@media (prefers-reduced-motion:no-preference)")
+        assert "animation" not in still and "@keyframes" not in still
+        assert "animation" in motion and "infinite" not in motion
+        # The wave only moves dots, so a frame frozen at any point shows them all.
+        assert "opacity" not in style and "scale" not in style and "visibility" not in text
+
+
+@pytest.mark.parametrize("colour", ['["#111111", "#222222", "#333333", "#444444"]', '"blue"'])
+def test_a_source_needs_one_hex_colour_per_theme(tmp_path, colour):
+    text = (Path(__file__).parent / "fixtures/config.toml").read_text()
+    path = tmp_path / "config.toml"
+    path.write_text(text.replace('"#111113"', colour))
+    with pytest.raises(ValueError, match="github: light must be one colour"):
+        config.load(path)

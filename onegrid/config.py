@@ -1,4 +1,5 @@
 """Load and check config.toml."""
+import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
@@ -7,8 +8,8 @@ from zoneinfo import ZoneInfo
 
 @dataclass(frozen=True)
 class Palette:
-    light: list[str]
-    dark: list[str]
+    light: str
+    dark: str
 
 
 @dataclass(frozen=True)
@@ -28,8 +29,10 @@ class Config:
 
 
 def _palette(section, where):
-    if len(section["light"]) != 4 or len(section["dark"]) != 4:
-        raise ValueError(f"{where}: light and dark each need 4 colours")
+    for mode in ("light", "dark"):
+        colour = section[mode]
+        if not isinstance(colour, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", colour):
+            raise ValueError(f'{where}: {mode} must be one colour such as "#3157e0"')
     return Palette(section["light"], section["dark"])
 
 

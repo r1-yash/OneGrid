@@ -1,6 +1,6 @@
 # OneGrid
 
-One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub profile README. GitHub days are green, LeetCode days are purple, and days with both are split between the two. It updates daily with GitHub Actions and needs no server or personal token.
+One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub profile README. Every day is a dot, and a bigger, stronger dot means more activity. GitHub is white (black in light mode), LeetCode is blue, and days with both are split down the middle. It updates daily with GitHub Actions and needs no server or personal token.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/r1-yash/OneGrid/output/combined-dark.svg">
@@ -40,9 +40,10 @@ The files are written to `output/`. For the tests, run `pip install -r requireme
 | `onegrid/render.py` | SVG drawing |
 | `onegrid/store.py` | Last good data, saved as JSON |
 
-- **Levels, not sums.** One submission and one contribution are not the same amount of work. Each source's count becomes a level from 0 to 4, and both levels are shown in the day's cell. Raw counts are never added together.
-- **Fixed thresholds.** By default, 1, 2, 4 and 7 a day reach levels 1 to 4. Past days never change colour because of newer activity, but shades can differ from GitHub's own graph.
-- **Failures are never drawn as zero.** If a source fails, its last good data is used and the days since then are dashed and marked "No data yet". They don't extend or break a streak. The workflow run shows a warning, and fails once a source is 3 days out of date.
+- **Levels, not sums.** One submission and one contribution are not the same amount of work. Each source's count becomes a level from 0 to 4, which sets the size and brightness of its dot. On a day with both, each half has its own size. Raw counts are never added together.
+- **Fixed thresholds.** By default, 1, 2, 4 and 7 a day reach levels 1 to 4. Past days never change because of newer activity, but levels can differ from GitHub's own graph.
+- **Failures are never drawn as zero.** If a source fails, its last good data is used and the days since then are small outlined rings, marked "No data yet" in the legend. They don't extend or break a streak. Days known to be empty are tiny grey dots instead. The workflow run shows a warning, and fails once a source is 3 days out of date.
+- **The animation is optional.** One wave crosses the dots when the image loads. It only moves them, so everything is visible without it, and it is off for people who prefer reduced motion.
 - **An empty today doesn't break the current streak.** An empty yesterday does.
 - **Generated files stay off `main`.** `github-actions[bot]` commits them to the `output` branch, so they never count as your contributions.
 

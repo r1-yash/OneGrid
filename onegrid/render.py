@@ -2,71 +2,123 @@
 from datetime import timedelta
 from html import escape
 
-CELL, STEP = 11, 14
-LEFT, RIGHT = 48, 20
-GRID_HEIGHT = 7 * STEP
-FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif"
+from .activity import WEEKS
+
+WIDTH, GAP, PAD = 840, 12, 22
+CELL = 15
+LEFT = (WIDTH - WEEKS * CELL) / 2
+FONT = "ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace"
+
+# By level, from 0 to 4. Radii are in cells. These match the Stats section of r1-yash.github.io.
+RADIUS = [.09, .2, .28, .35, .42]
+GLOW = [1, .55, .72, .87, 1]
+RING = .16       # radius of a day with no data yet
+SPLIT = .55      # distance from the middle of a split dot to each half, in pixels
 
 THEMES = {
-    "light": {"bg": "#ffffff", "border": "#d1d9e0", "text": "#1f2328", "muted": "#59636e",
-              "empty": "#ebedf0", "unknown": "#818b98"},
-    "dark": {"bg": "#0d1117", "border": "#3d444d", "text": "#f0f6fc", "muted": "#9198a1",
-             "empty": "#171c23", "unknown": "#656c76"},
+    "light": {"bg": "#ffffff", "border": "#dcdce1", "text": "#111113", "muted": "#66666e",
+              "empty": "#c4c4ca", "unknown": "#85858d"},
+    "dark": {"bg": "#0a0a0b", "border": "#2c2c31", "text": "#f4f4f5", "muted": "#8e8e96",
+             "empty": "#3a3a40", "unknown": "#77777f"},
 }
+
+# A 5x7 dot font for the figures. "#" is a lit cell.
+DIGITS = {
+    "0": ".###.|#...#|#...#|#...#|#...#|#...#|.###.",
+    "1": "..#..|.##..|..#..|..#..|..#..|..#..|.###.",
+    "2": ".###.|#...#|....#|..##.|.#...|#....|#####",
+    "3": ".###.|#...#|....#|..##.|....#|#...#|.###.",
+    "4": "...#.|..##.|.#.#.|#..#.|#####|...#.|...#.",
+    "5": "#####|#....|####.|....#|....#|#...#|.###.",
+    "6": ".###.|#....|#....|####.|#...#|#...#|.###.",
+    "7": "#####|....#|...#.|..#..|..#..|..#..|..#..",
+    "8": ".###.|#...#|#...#|.###.|#...#|#...#|.###.",
+    "9": ".###.|#...#|#...#|.####|....#|....#|.###.",
+}
+DIGIT_CELL = 5
 
 
 def plural(n, word):
     return f"{n:,} {word}" if n != 1 else f"{n} {word.removesuffix('s')}"
 
 
-def _text(x, y, content, cls="", anchor="start"):
+def _n(value):
+    """A coordinate without floating point noise or trailing zeros."""
+    return f"{value:.2f}".rstrip("0").rstrip(".")
+
+
+def _text(x, y, content, cls=""):
     cls = f' class="{cls}"' if cls else ""
-    anchor = f' text-anchor="{anchor}"' if anchor != "start" else ""
-    return f'<text x="{x}" y="{y}"{cls}{anchor}>{escape(content)}</text>'
+    return f'<text x="{_n(x)}" y="{_n(y)}"{cls}>{escape(content)}</text>'
 
 
-def _cell(x, y, level, colours, theme):
-    if level is None:
-        return (f'<rect x="{x + .5}" y="{y + .5}" width="{CELL - 1}" height="{CELL - 1}" rx="2" '
-                f'fill="none" stroke="{theme["unknown"]}" stroke-dasharray="2 2"/>')
-    fill = colours[level - 1] if level else theme["empty"]
-    return f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{fill}"/>'
+def _panel(x, y, width, height, theme):
+    return (f'<rect x="{x + .5}" y="{y + .5}" width="{width - 1}" height="{height - 1}" '
+            f'fill="{theme["bg"]}" stroke="{theme["border"]}"/>')
 
 
-def _half(x, y, colour):
-    """The lower-right half of a cell, cut along the diagonal."""
-    far = CELL - 2
-    return (f'<path d="M{x + CELL - .6} {y + .6}A2 2 0 0 1 {x + CELL} {y + 2}V{y + far}'
-            f'A2 2 0 0 1 {x + far} {y + CELL}H{x + 2}A2 2 0 0 1 {x + .6} {y + CELL - .6}Z" '
-            f'fill="{colour}"/>')
+def _number(x, y, value):
+    """Draw a number in dots. Each lit cell is a 2x2 block of them."""
+    half = DIGIT_CELL / 2
+    dots = []
+    for i, digit in enumerate(str(value)):
+        for row, line in enumerate(DIGITS[digit].split("|")):
+            for col, lit in enumerate(line):
+                if lit == "#":
+                    dots += [f"M{_n(x + (i * 6 + col) * DIGIT_CELL + (k % 2 + .5) * half)} "
+                             f"{_n(y + row * DIGIT_CELL + (k // 2 + .5) * half)}h0" for k in range(4)]
+    return f'<path class="d" d="{"".join(dots)}"/>'
 
 
-def _day(x, y, levels, palettes, theme):
-    """Draw one day from each source's level.
+def _dot(x, y, radius, paint, side=0):
+    """A round dot centred on x, y, or only its left (-1) or right (1) half."""
+    r = _n(radius * CELL)
+    if not side:
+        return f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{r}" {paint}/>'
+    x = _n(x + side * SPLIT)
+    return (f'<path d="M{x} {_n(y - radius * CELL)}A{r} {r} 0 0 {int(side > 0)} '
+            f'{x} {_n(y + radius * CELL)}Z" {paint}/>')
 
-    One active source fills the cell and two split it. With three or more, the
-    two highest levels are shown. A dashed half means a source is unknown.
+
+def _day(x, y, levels, colours, theme):
+    """Draw one day from each source's level, centred on x, y.
+
+    One active source gets a whole dot and two split it, each half with its own
+    size. With three or more, the two highest levels are shown. A ring means no
+    data yet, and half a ring means that only one of the sources is unknown.
     """
+    ring = f'fill="none" stroke="{theme["unknown"]}"'
     active = [i for i, v in enumerate(levels) if v]
     top = sorted(sorted(active, key=lambda i: -levels[i])[:2])
-    fills = [palettes[i][levels[i] - 1] for i in top]
-    if not fills:
-        return _cell(x, y, None if None in levels else 0, [], theme)
-    if len(fills) == 1 and None in levels:
-        return _cell(x, y, None, [], theme) + _half(x, y, fills[0])
-    cell = f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{fills[0]}"/>'
-    return cell + (_half(x, y, fills[1]) if len(fills) == 2 else "")
+    if not top:
+        if None in levels:
+            return _dot(x, y, RING, ring)
+        return _dot(x, y, RADIUS[0], f'fill="{theme["empty"]}"')
+
+    def lit(i, side=0):
+        glow = GLOW[levels[i]]
+        paint = f'fill="{colours[i]}"' + (f' fill-opacity="{glow}"' if glow < 1 else "")
+        return _dot(x, y, RADIUS[levels[i]], paint, side)
+
+    if len(top) == 2:
+        return lit(top[0], -1) + lit(top[1], 1)
+    if None in levels:
+        side = -1 if top[0] < levels.index(None) else 1
+        return lit(top[0], side) + _dot(x, y, RING, ring, -side)
+    return lit(top[0])
 
 
-def _grid(all_levels, top, palettes, theme):
+def _grid(all_levels, top, colours, theme):
+    """One group per week, so that the wave can cross them in order."""
     start = min(all_levels[0])
-    parts = [_text(LEFT - 8, top + row * STEP + 9, name, "s", "end")
-             for row, name in ((1, "Mon"), (3, "Wed"), (5, "Fri"))]
+    weeks = {}
     for d in sorted(all_levels[0]):
         week, row = divmod((d - start).days, 7)
-        parts.append(_day(LEFT + week * STEP, top + row * STEP,
-                          [levels[d] for levels in all_levels], palettes, theme))
-    return parts
+        weeks.setdefault(week, []).append(
+            _day(LEFT + (week + .5) * CELL, top + (row + .5) * CELL,
+                 [levels[d] for levels in all_levels], colours, theme))
+    return [f'<g class="w" style="animation-delay:{200 + week * 28}ms">{"".join(days)}</g>'
+            for week, days in weeks.items()]
 
 
 def _months(levels, y):
@@ -78,99 +130,82 @@ def _months(levels, y):
         sunday = start + timedelta(weeks=week)
         if week == 0 or sunday.month != (sunday - timedelta(weeks=1)).month:
             marks.append((week, sunday.strftime("%b")))
-    if len(marks) > 1 and marks[1][0] - marks[0][0] < 3:
+    if len(marks) > 1 and marks[1][0] - marks[0][0] < 2:
         marks.pop(0)
-    return [_text(LEFT + week * STEP, y, name, "s") for week, name in marks if week <= weeks - 2]
+    return [_text(LEFT + week * CELL + 2, y, name) for week, name in marks if week <= weeks - 2]
 
 
-def _legend(right, y, labels, colours, theme):
-    """Lay the legend out right to left, ending at `right`. Returns its left edge too."""
-    parts, x = [], right
-    for level in range(4, -1, -1):
-        x -= round(len(labels[level]) * 6.2)
-        parts.append(_text(x, y, labels[level], "s"))
-        x -= CELL + 4
-        parts.append(_cell(x, y - 9, level, colours, theme))
-        x -= 10
-    return parts, x
+def _legend(y, items):
+    """Lay out (dot drawing function, label) pairs from the left."""
+    parts, x = [], LEFT + CELL / 2
+    for draw, label in items:
+        parts += [draw(x, y), _text(x + 13, y + 4, label, "k")]
+        x += 13 + len(label) * 7.3 + 28
+    return parts
 
 
-def _document(width, height, title, description, theme, parts):
+def _document(height, title, description, theme, parts):
     return "\n".join([
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
-        f'viewBox="0 0 {width} {height}" role="img" aria-labelledby="t d">',
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{height}" '
+        f'viewBox="0 0 {WIDTH} {height}" role="img" aria-labelledby="t d">',
         f'<title id="t">{escape(title)}</title>',
         f'<desc id="d">{escape(description)}</desc>',
-        f'<style>text{{font:12px {FONT};fill:{theme["text"]}}}'
-        f'.s{{font-size:11px;fill:{theme["muted"]}}}.m{{fill:{theme["muted"]}}}'
-        '.h{font-size:14px;font-weight:600}.b{font-weight:600}.n{font-size:22px;font-weight:600}</style>',
-        f'<rect x=".5" y=".5" width="{width - 1}" height="{height - 1}" rx="6" '
-        f'fill="{theme["bg"]}" stroke="{theme["border"]}"/>',
+        f'<style>text{{font:12px {FONT};fill:{theme["muted"]}}}'
+        f'.l{{font-size:11px;letter-spacing:1.4px}}.k{{fill:{theme["text"]}}}'
+        f'.d{{fill:none;stroke:{theme["text"]};stroke-width:2;stroke-linecap:round}}'
+        # The wave only moves dots that are already drawn, so nothing depends on it.
+        '@media (prefers-reduced-motion:no-preference){.w{animation:wave .7s ease-in-out}'
+        '@keyframes wave{40%{transform:translateY(-4px)}}}</style>',
         *parts,
         "</svg>",
     ]) + "\n"
 
 
-def _width(levels):
-    weeks = (max(levels) - min(levels)).days // 7 + 1
-    return LEFT + weeks * STEP - (STEP - CELL) + RIGHT
-
-
-def _ranges(thresholds):
-    """Legend text such as 0, 1, 2–3, 4–6, 7+."""
-    out = ["0" if thresholds[0] == 1 else f"0–{thresholds[0] - 1}"]
-    for low, after in zip(thresholds, thresholds[1:]):
-        out.append(str(low) if after == low + 1 else f"{low}–{after - 1}")
-    return out + [f"{thresholds[-1]}+"]
-
-
 def heatmap(blocks, stats, mode):
-    """Draw every source in one grid, with a key row per source below it.
+    """Draw the three figures, then every source in one grid with a legend.
 
     blocks: list of (source config, levels, active days, total count).
     """
     theme = THEMES[mode]
-    palettes = [getattr(source.palette, mode) for source, *_ in blocks]
+    colours = [getattr(source.palette, mode) for source, *_ in blocks]
     all_levels = [levels for _, levels, *_ in blocks]
     labels = [source.label for source, *_ in blocks]
-    width = _width(all_levels[0])
 
     parts = []
-    figures = [(f"{stats.active_days:,}", "active days", 20),
-               (plural(stats.current_streak, "days"), "current streak", 140),
-               (plural(stats.longest_streak, "days"), "longest streak", 270)]
-    for value, label, x in figures:
-        parts += [_text(x, 36, value, "n"), _text(x, 54, label, "m")]
-    parts.append(_text(width - RIGHT, 34, " + ".join(labels), "h", "end"))
-    parts.append(_text(width - RIGHT, 54, "last 53 weeks", "m", "end"))
+    figures = [(stats.active_days, "active days"),
+               (stats.current_streak, "current streak, days"),
+               (stats.longest_streak, "longest streak, days")]
+    width, height = (WIDTH - 2 * GAP) // 3, 98
+    for i, (value, label) in enumerate(figures):
+        x = i * (width + GAP)
+        parts += [_panel(x, 0, width, height, theme), _number(x + PAD, 22, value),
+                  _text(x + PAD, 80, label.upper(), "l")]
 
-    top = 98
-    parts += _months(all_levels[0], top - 8)
-    parts += _grid(all_levels, top, palettes, theme)
+    panel = height + GAP
+    grid = panel + 44
+    line = grid + 7 * CELL + 18
+    bottom = line + 40
+    parts.append(_panel(0, panel, WIDTH, bottom - panel, theme))
+    parts += _months(all_levels[0], grid - 11)
+    parts += _grid(all_levels, grid, colours, theme)
+    parts.append(f'<path d="M1 {line + .5}H{WIDTH - 1}" stroke="{theme["border"]}"/>')
 
-    y = top + GRID_HEIGHT + 28
-    summary = [f"{plural(stats.active_days, 'active days')} in the last 53 weeks. "
+    def key(levels):
+        return lambda x, y: _day(x, y, levels, colours, theme)
+
+    count = len(blocks)
+    items = [(key([4 if j == i else 0 for j in range(count)]), label) for i, label in enumerate(labels)]
+    summary = [f"{plural(stats.active_days, 'active days')} in the last {WEEKS} weeks. "
                f"Current streak {plural(stats.current_streak, 'days')}, "
                f"longest streak {plural(stats.longest_streak, 'days')}."]
-    for (source, _, active, total), colours in zip(blocks, palettes):
-        counts = f"{plural(active, 'active days')} · {plural(total, source.unit)}"
-        parts.append(_cell(20, y - 9, 3, colours, theme))
-        parts.append(f'<text x="38" y="{y}"><tspan class="b">{escape(source.label)}</tspan>'
-                     f'<tspan class="m" dx="8">{escape(counts)}</tspan></text>')
-        legend, x = _legend(width - RIGHT, y, _ranges(source.thresholds), colours, theme)
-        parts += legend
-        parts.append(_text(x - 2, y, f"{source.unit.capitalize()} per day", "s", "end"))
-        summary.append(f"{source.label}: {counts}.")
-        y += 22
-
-    if len(blocks) > 1:
+    summary += [f"{source.label}: {plural(active, 'active days')}, {plural(total, source.unit)}."
+                for source, _, active, total in blocks]
+    if count > 1:
         both = sum(1 for d in all_levels[0] if sum(bool(v[d]) for v in all_levels) > 1)
-        name = "Both" if len(blocks) == 2 else "Two or more"
-        parts.append(_day(20, y - 9, [3, 3], palettes, theme))
-        parts.append(f'<text x="38" y="{y}"><tspan class="b">{name}</tspan>'
-                     f'<tspan class="m" dx="8">{plural(both, "days")}</tspan></text>')
+        name = "Both" if count == 2 else "Two or more"
+        items.append((key([4] * count), name))
         summary.append(f"{name}: {plural(both, 'days')}.")
     if any(None in levels.values() for levels in all_levels):
-        parts += [_text(width - RIGHT, y, "No data yet", "s", "end"),
-                  _cell(width - RIGHT - 78, y - 9, None, [], theme)]
-    return _document(width, y + 18, f"{' and '.join(labels)} activity", " ".join(summary), theme, parts)
+        items.append((key([None] * count), "No data yet"))
+    parts += _legend(line + 20.5, items)
+    return _document(bottom, f"{' and '.join(labels)} activity", " ".join(summary), theme, parts)

@@ -3,19 +3,19 @@
 # Decides which date counts as "today". The sources keep their own calendar dates.
 timezone = "UTC"
 
-# Colours are [level 1, level 2, level 3, level 4].
-# Thresholds are the lowest daily count that reaches each of those levels.
+# Each source has one colour per theme. Its level sets the size and brightness of the dot.
+# Thresholds are the lowest daily counts that reach levels 1, 2, 3 and 4.
 
 # Each [sources.NAME] block is loaded from onegrid/sources/NAME.py.
-# On a day with two active sources, the first one listed takes the upper-left half.
+# On a day with two active sources, the first one listed takes the left half.
 [sources.github]
 enabled = true
 label = "GitHub"
 unit = "contributions"
 username = "someone"
 thresholds = [1, 2, 4, 7]
-light = ["#9be9a8", "#40c463", "#30a14e", "#216e39"]
-dark = ["#0e4429", "#006d32", "#26a641", "#39d353"]
+light = "#111113"
+dark = "#f4f4f5"
 
 [sources.leetcode]
 enabled = true
@@ -23,5 +23,5 @@ label = "LeetCode"
 unit = "submissions"
 username = "someone"
 thresholds = [1, 2, 4, 7]
-light = ["#ffc078", "#f89f1b", "#c96a04", "#85400a"]
-dark = ["#703a0c", "#a35a0c", "#d17c12", "#ffb340"]
+light = "#3157e0"
+dark = "#5f82ff"
