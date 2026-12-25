@@ -1,0 +1,23 @@
+name: Probe data sources
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: GitHub with built-in token
+        if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python probe/fetch.py github
+      - name: LeetCode
+        if: always()
+        run: python probe/fetch.py leetcode
