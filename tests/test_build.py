@@ -7,7 +7,7 @@ import pytest
 from onegrid import __main__ as app
 from onegrid import config, store
 
-CONFIG = config.load(Path(__file__).parent.parent / "config.toml")
+CONFIG = config.load(Path(__file__).parent / "fixtures/config.toml")
 TODAY = date(2026, 12, 25)
 FILES = ["breakdown-dark.svg", "breakdown-light.svg", "combined-dark.svg", "combined-light.svg"]
 
@@ -63,7 +63,7 @@ def test_suspiciously_empty_result_does_not_replace_good_data(tmp_path, feed):
     app.build(CONFIG, tmp_path, TODAY)
     feed["leetcode"] = {}
     app.build(CONFIG, tmp_path, TODAY + timedelta(days=1))
-    assert store.load(tmp_path, "leetcode", "maybe_yashh").fetched_on == TODAY
+    assert store.load(tmp_path, "leetcode", "someone").fetched_on == TODAY
 
 
 def test_run_fails_after_several_stale_days_but_still_draws(tmp_path, feed):

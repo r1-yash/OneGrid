@@ -34,8 +34,6 @@ def test_leetcode_fetches_and_merges_every_year_in_the_window(monkeypatch):
 
     def fake_post(url, query, variables):
         asked.append(variables["year"])
-        if variables["year"] == 2027:
-            return {"matchedUser": {"userCalendar": {"submissionCalendar": "{}"}}}
         return fixture(f"leetcode_{variables['year']}")
 
     monkeypatch.setattr(leetcode, "post", fake_post)
