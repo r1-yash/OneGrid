@@ -1,4 +1,4 @@
-"""Fetch every source, then write the SVGs and last good data to a folder.
+"""Fetch every source, then write the SVGs (light and dark) and last good data to a folder.
 
 Exit code 1 means something needs attention: either nothing could be drawn, or
 a source has been failing for several days. Files are written in the second case.
@@ -50,15 +50,11 @@ def build(cfg, folder, today):
         levels = activity.source_levels(snap, source.thresholds, start, end)
         counts = [n for d, n in snap.days.items() if start <= d <= end]
         blocks.append((source, levels, len(counts), sum(counts)))
-    combined = activity.combine([b[1] for b in blocks])
-    stats = activity.stats(combined)
+    stats = activity.stats(activity.combine([b[1] for b in blocks]))
     print(f"Combined: {stats}")
 
-    labels = [s.label for s in cfg.sources]
     for mode in render.THEMES:
-        (folder / f"combined-{mode}.svg").write_text(
-            render.combined(combined, stats, labels, cfg.combined, mode))
-        (folder / f"breakdown-{mode}.svg").write_text(render.breakdown(blocks, mode))
+        (folder / f"combined-{mode}.svg").write_text(render.heatmap(blocks, stats, mode))
 
     healthy = True
     for source, snap in zip(cfg.sources, snapshots):

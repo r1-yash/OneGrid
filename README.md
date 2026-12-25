@@ -1,15 +1,10 @@
 # OneGrid
 
-One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub profile README. A day is green if you were active on either. It updates daily with GitHub Actions and needs no server or personal token.
+One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub profile README. GitHub days are green, LeetCode days are orange, and days with both are split between the two. It updates daily with GitHub Actions and needs no server or personal token.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/r1-yash/OneGrid/output/combined-dark.svg">
   <img alt="Heatmap of days active on GitHub or LeetCode over the last 53 weeks" src="https://raw.githubusercontent.com/r1-yash/OneGrid/output/combined-light.svg">
-</picture>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/r1-yash/OneGrid/output/breakdown-dark.svg">
-  <img alt="Separate GitHub and LeetCode heatmaps over the last 53 weeks" src="https://raw.githubusercontent.com/r1-yash/OneGrid/output/breakdown-light.svg">
 </picture>
 
 ## Set it up for yourself
@@ -25,15 +20,6 @@ One heatmap for GitHub contributions and LeetCode submissions, made for a GitHub
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_USERNAME/OneGrid/output/combined-dark.svg">
   <img alt="Heatmap of days active on GitHub or LeetCode over the last 53 weeks" src="https://raw.githubusercontent.com/YOUR_USERNAME/OneGrid/output/combined-light.svg">
 </picture>
-
-<details>
-<summary>Breakdown by source</summary>
-<br>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/YOUR_USERNAME/OneGrid/output/breakdown-dark.svg">
-  <img alt="Separate GitHub and LeetCode heatmaps over the last 53 weeks" src="https://raw.githubusercontent.com/YOUR_USERNAME/OneGrid/output/breakdown-light.svg">
-</picture>
-</details>
 <!-- onegrid:end -->
 ```
 
@@ -54,9 +40,9 @@ The files are written to `output/`. For the tests, run `pip install -r requireme
 | `onegrid/render.py` | SVG drawing |
 | `onegrid/store.py` | Last good data, saved as JSON |
 
-- **Levels, not sums.** One submission and one contribution are not the same amount of work. Each source's count becomes a level from 0 to 4, and the day takes the higher level.
+- **Levels, not sums.** One submission and one contribution are not the same amount of work. Each source's count becomes a level from 0 to 4, and both levels are shown in the day's cell. Raw counts are never added together.
 - **Fixed thresholds.** By default, 1, 2, 4 and 7 a day reach levels 1 to 4. Past days never change colour because of newer activity, but shades can differ from GitHub's own graph.
-- **Failures are never drawn as zero.** If a source fails, its last good data is used and the days since then are dashed cells marked "No data yet". They don't extend or break a streak. The workflow run shows a warning, and fails once a source is 3 days out of date.
+- **Failures are never drawn as zero.** If a source fails, its last good data is used and the days since then are dashed and marked "No data yet". They don't extend or break a streak. The workflow run shows a warning, and fails once a source is 3 days out of date.
 - **An empty today doesn't break the current streak.** An empty yesterday does.
 - **Generated files stay off `main`.** `github-actions[bot]` commits them to the `output` branch, so they never count as your contributions.
 
@@ -84,4 +70,6 @@ So activity from the same evening or early morning can land on different dates. 
 - Private GitHub contributions only appear if you show them on your profile.
 - Streaks only look at the 53 weeks shown.
 - GitHub turns off scheduled workflows in public repos after 60 days without repository activity. If the heatmap stops updating, re-enable the workflow in the Actions tab.
+- With three or more sources, a day shows its two highest levels.
+- Green and orange can be hard to tell apart with red-green colour blindness. The colours can be changed in `config.toml`.
 - README images can't have tooltips, so exact daily counts aren't shown.

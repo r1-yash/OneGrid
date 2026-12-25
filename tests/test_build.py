@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 
 from onegrid import __main__ as app
-from onegrid import config, store
+from onegrid import config, render, store
 
 CONFIG = config.load(Path(__file__).parent / "fixtures/config.toml")
 TODAY = date(2026, 12, 25)
-FILES = ["breakdown-dark.svg", "breakdown-light.svg", "combined-dark.svg", "combined-light.svg"]
+FILES = ["combined-dark.svg", "combined-light.svg"]
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def svgs(folder):
     return {p.name: p.read_text() for p in sorted(folder.glob("*.svg"))}
 
 
-def test_writes_four_valid_svgs_without_external_assets(tmp_path, feed):
+def test_writes_valid_svgs_without_external_assets(tmp_path, feed):
     assert app.build(CONFIG, tmp_path, TODAY)
     out = svgs(tmp_path)
     assert list(out) == FILES
@@ -38,7 +38,7 @@ def test_writes_four_valid_svgs_without_external_assets(tmp_path, feed):
         ET.fromstring(text)
         assert "href" not in text and "url(" not in text and "<script" not in text
         assert "No data yet" not in text
-    assert "5 submissions" in out["breakdown-light.svg"]
+    assert "5 submissions" in out["combined-light.svg"]
 
 
 def test_same_data_gives_identical_files(tmp_path, feed):
@@ -54,7 +54,7 @@ def test_failed_source_keeps_its_last_good_data_and_is_reported(tmp_path, feed, 
     feed["leetcode"] = RuntimeError("blocked")
     assert app.build(CONFIG, tmp_path, TODAY + timedelta(days=1))
     assert (tmp_path / "data/leetcode.json").read_text() == saved
-    text = svgs(tmp_path)["breakdown-light.svg"]
+    text = svgs(tmp_path)["combined-light.svg"]
     assert "5 submissions" in text and "No data yet" in text
     assert "::warning title=OneGrid::LeetCode failed" in capsys.readouterr().out
 
@@ -85,3 +85,20 @@ def test_saved_data_for_another_username_is_ignored(tmp_path):
     store.save(tmp_path, "github", "a", store.Snapshot(TODAY, {TODAY: 1}))
     assert store.load(tmp_path, "github", "a").days == {TODAY: 1}
     assert store.load(tmp_path, "github", "b") is None
+
+
+GREENS, ORANGES = ["g1", "g2", "g3", "g4"], ["o1", "o2", "o3", "o4"]
+
+
+@pytest.mark.parametrize("levels, colours, dashed", [
+    ([2, 0], ["g2"], False),
+    ([0, 3], ["o3"], False),
+    ([2, 3], ["g2", "o3"], False),       # both sources split the cell
+    ([2, None], ["g2"], True),           # half known, half unknown
+    ([None, 0], [], True),
+    ([0, 0], [render.THEMES["light"]["empty"]], False),
+])
+def test_a_day_shows_every_active_source(levels, colours, dashed):
+    day = ET.fromstring(f"<g>{render._day(0, 0, levels, [GREENS, ORANGES], render.THEMES['light'])}</g>")
+    assert [e.get("fill") for e in day if e.get("fill") != "none"] == colours
+    assert any(e.get("stroke-dasharray") for e in day) == dashed

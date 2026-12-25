@@ -24,7 +24,6 @@ class Source:
 @dataclass(frozen=True)
 class Config:
     timezone: ZoneInfo
-    combined: Palette
     sources: list[Source]
 
 
@@ -46,4 +45,4 @@ def load(path):
         sources.append(Source(name, s["label"], s["unit"], s["username"], t, _palette(s, name)))
     if not sources:
         raise ValueError("no sources are enabled")
-    return Config(ZoneInfo(raw.get("timezone", "UTC")), _palette(raw["combined"], "combined"), sources)
+    return Config(ZoneInfo(raw.get("timezone", "UTC")), sources)

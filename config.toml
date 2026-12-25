@@ -5,12 +5,9 @@ timezone = "UTC"
 
 # Colours are [level 1, level 2, level 3, level 4].
 # Thresholds are the lowest daily count that reaches each of those levels.
-[combined]
-light = ["#9be9a8", "#40c463", "#30a14e", "#216e39"]
-dark = ["#0e4429", "#006d32", "#26a641", "#39d353"]
 
 # Each [sources.NAME] block is loaded from onegrid/sources/NAME.py.
-# Blocks are drawn in this order in the breakdown view.
+# On a day with two active sources, the first one listed takes the upper-left half.
 [sources.github]
 enabled = true
 label = "GitHub"
@@ -26,5 +23,5 @@ label = "LeetCode"
 unit = "submissions"
 username = "maybe_yashh"
 thresholds = [1, 2, 4, 7]
-light = ["#ffd08a", "#f89f1b", "#c96a04", "#85400a"]
-dark = ["#5e3508", "#94530a", "#d17c12", "#ffb340"]
+light = ["#ffc078", "#f89f1b", "#c96a04", "#85400a"]
+dark = ["#703a0c", "#a35a0c", "#d17c12", "#ffb340"]

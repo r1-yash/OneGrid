@@ -1,4 +1,4 @@
-"""Draw the heatmaps as self-contained SVG strings."""
+"""Draw the heatmap as a self-contained SVG string."""
 from datetime import timedelta
 from html import escape
 
@@ -33,13 +33,39 @@ def _cell(x, y, level, colours, theme):
     return f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{fill}"/>'
 
 
-def _grid(levels, top, colours, theme):
-    start = min(levels)
+def _half(x, y, colour):
+    """The lower-right half of a cell, cut along the diagonal."""
+    far = CELL - 2
+    return (f'<path d="M{x + CELL - .6} {y + .6}A2 2 0 0 1 {x + CELL} {y + 2}V{y + far}'
+            f'A2 2 0 0 1 {x + far} {y + CELL}H{x + 2}A2 2 0 0 1 {x + .6} {y + CELL - .6}Z" '
+            f'fill="{colour}"/>')
+
+
+def _day(x, y, levels, palettes, theme):
+    """Draw one day from each source's level.
+
+    One active source fills the cell and two split it. With three or more, the
+    two highest levels are shown. A dashed half means a source is unknown.
+    """
+    active = [i for i, v in enumerate(levels) if v]
+    top = sorted(sorted(active, key=lambda i: -levels[i])[:2])
+    fills = [palettes[i][levels[i] - 1] for i in top]
+    if not fills:
+        return _cell(x, y, None if None in levels else 0, [], theme)
+    if len(fills) == 1 and None in levels:
+        return _cell(x, y, None, [], theme) + _half(x, y, fills[0])
+    cell = f'<rect x="{x}" y="{y}" width="{CELL}" height="{CELL}" rx="2" fill="{fills[0]}"/>'
+    return cell + (_half(x, y, fills[1]) if len(fills) == 2 else "")
+
+
+def _grid(all_levels, top, palettes, theme):
+    start = min(all_levels[0])
     parts = [_text(LEFT - 8, top + row * STEP + 9, name, "s", "end")
              for row, name in ((1, "Mon"), (3, "Wed"), (5, "Fri"))]
-    for d, level in sorted(levels.items()):
+    for d in sorted(all_levels[0]):
         week, row = divmod((d - start).days, 7)
-        parts.append(_cell(LEFT + week * STEP, top + row * STEP, level, colours, theme))
+        parts.append(_day(LEFT + week * STEP, top + row * STEP,
+                          [levels[d] for levels in all_levels], palettes, theme))
     return parts
 
 
@@ -57,20 +83,15 @@ def _months(levels, y):
     return [_text(LEFT + week * STEP, y, name, "s") for week, name in marks if week <= weeks - 2]
 
 
-def _legend(right, y, labels, colours, theme, unknown):
-    """Lay the legend out right to left, ending at `right`."""
-    items = [(0, labels[0])] + [(i, labels[i]) for i in range(1, 5)]
-    if unknown:
-        items.insert(0, (None, "No data yet"))
+def _legend(right, y, labels, colours, theme):
+    """Lay the legend out right to left, ending at `right`. Returns its left edge too."""
     parts, x = [], right
-    for level, label in reversed(items):
-        if label:
-            x -= round(len(label) * 6.2)
-            parts.append(_text(x, y, label, "s"))
-            x -= 4
-        x -= CELL
+    for level in range(4, -1, -1):
+        x -= round(len(labels[level]) * 6.2)
+        parts.append(_text(x, y, labels[level], "s"))
+        x -= CELL + 4
         parts.append(_cell(x, y - 9, level, colours, theme))
-        x -= 10 if label else STEP - CELL
+        x -= 10
     return parts, x
 
 
@@ -82,7 +103,7 @@ def _document(width, height, title, description, theme, parts):
         f'<desc id="d">{escape(description)}</desc>',
         f'<style>text{{font:12px {FONT};fill:{theme["text"]}}}'
         f'.s{{font-size:11px;fill:{theme["muted"]}}}.m{{fill:{theme["muted"]}}}'
-        '.h{font-size:14px;font-weight:600}.n{font-size:22px;font-weight:600}</style>',
+        '.h{font-size:14px;font-weight:600}.b{font-weight:600}.n{font-size:22px;font-weight:600}</style>',
         f'<rect x=".5" y=".5" width="{width - 1}" height="{height - 1}" rx="6" '
         f'fill="{theme["bg"]}" stroke="{theme["border"]}"/>',
         *parts,
@@ -95,34 +116,6 @@ def _width(levels):
     return LEFT + weeks * STEP - (STEP - CELL) + RIGHT
 
 
-def combined(levels, stats, labels, palette, mode):
-    theme, colours = THEMES[mode], getattr(palette, mode)
-    width = _width(levels)
-    parts = []
-    figures = [(stats.active_days, "active days", 20),
-               (stats.current_streak, "current streak", 140),
-               (stats.longest_streak, "longest streak", 270)]
-    for value, label, x in figures:
-        shown = f"{value:,}" if label == "active days" else plural(value, "days")
-        parts += [_text(x, 36, shown, "n"), _text(x, 54, label, "m")]
-    parts.append(_text(width - RIGHT, 34, " + ".join(labels), "h", "end"))
-    parts.append(_text(width - RIGHT, 54, "last 53 weeks", "m", "end"))
-    top = 98
-    parts += _months(levels, top - 8)
-    parts += _grid(levels, top, colours, theme)
-    y = top + GRID_HEIGHT + 18
-    parts.append(_text(width - RIGHT, y, "More", "s", "end"))
-    legend, x = _legend(width - RIGHT - 32, y, [""] * 5, colours, theme, False)
-    parts += legend
-    parts.append(_text(x - 3, y, "Less", "s", "end"))
-    if None in levels.values():
-        parts += [_cell(LEFT, y - 9, None, colours, theme), _text(LEFT + 15, y, "No data yet", "s")]
-    summary = (f"{plural(stats.active_days, 'active days')} in the last 53 weeks. "
-               f"Current streak {plural(stats.current_streak, 'days')}, "
-               f"longest streak {plural(stats.longest_streak, 'days')}.")
-    return _document(width, y + 18, f"{' and '.join(labels)} activity", summary, theme, parts)
-
-
 def _ranges(thresholds):
     """Legend text such as 0, 1, 2–3, 4–6, 7+."""
     out = ["0" if thresholds[0] == 1 else f"0–{thresholds[0] - 1}"]
@@ -131,27 +124,53 @@ def _ranges(thresholds):
     return out + [f"{thresholds[-1]}+"]
 
 
-def breakdown(blocks, mode):
-    """Draw one aligned heatmap per source.
+def heatmap(blocks, stats, mode):
+    """Draw every source in one grid, with a key row per source below it.
 
     blocks: list of (source config, levels, active days, total count).
     """
     theme = THEMES[mode]
-    width = _width(blocks[0][1])
-    parts, summary, y = [], [], 30
-    for source, levels, active, total in blocks:
-        colours = getattr(source.palette, mode)
-        parts.append(f'<text x="20" y="{y}"><tspan class="h">{escape(source.label)}</tspan>'
-                     f'<tspan class="m" dx="8">{plural(active, "active days")} · '
-                     f'{escape(plural(total, source.unit))}</tspan></text>')
-        legend, x = _legend(width - RIGHT, y, _ranges(source.thresholds), colours, theme,
-                            None in levels.values())
+    palettes = [getattr(source.palette, mode) for source, *_ in blocks]
+    all_levels = [levels for _, levels, *_ in blocks]
+    labels = [source.label for source, *_ in blocks]
+    width = _width(all_levels[0])
+
+    parts = []
+    figures = [(f"{stats.active_days:,}", "active days", 20),
+               (plural(stats.current_streak, "days"), "current streak", 140),
+               (plural(stats.longest_streak, "days"), "longest streak", 270)]
+    for value, label, x in figures:
+        parts += [_text(x, 36, value, "n"), _text(x, 54, label, "m")]
+    parts.append(_text(width - RIGHT, 34, " + ".join(labels), "h", "end"))
+    parts.append(_text(width - RIGHT, 54, "last 53 weeks", "m", "end"))
+
+    top = 98
+    parts += _months(all_levels[0], top - 8)
+    parts += _grid(all_levels, top, palettes, theme)
+
+    y = top + GRID_HEIGHT + 28
+    summary = [f"{plural(stats.active_days, 'active days')} in the last 53 weeks. "
+               f"Current streak {plural(stats.current_streak, 'days')}, "
+               f"longest streak {plural(stats.longest_streak, 'days')}."]
+    for (source, _, active, total), colours in zip(blocks, palettes):
+        counts = f"{plural(active, 'active days')} · {plural(total, source.unit)}"
+        parts.append(_cell(20, y - 9, 3, colours, theme))
+        parts.append(f'<text x="38" y="{y}"><tspan class="b">{escape(source.label)}</tspan>'
+                     f'<tspan class="m" dx="8">{escape(counts)}</tspan></text>')
+        legend, x = _legend(width - RIGHT, y, _ranges(source.thresholds), colours, theme)
         parts += legend
         parts.append(_text(x - 2, y, f"{source.unit.capitalize()} per day", "s", "end"))
-        top = y + 38
-        parts += _months(levels, top - 8)
-        parts += _grid(levels, top, colours, theme)
-        summary.append(f"{source.label}: {plural(active, 'active days')}, {plural(total, source.unit)}.")
-        y = top + GRID_HEIGHT + 36
-    title = f"Activity by source: {', '.join(b[0].label for b in blocks)}"
-    return _document(width, y - 36 + 14, title, " ".join(summary), theme, parts)
+        summary.append(f"{source.label}: {counts}.")
+        y += 22
+
+    if len(blocks) > 1:
+        both = sum(1 for d in all_levels[0] if sum(bool(v[d]) for v in all_levels) > 1)
+        name = "Both" if len(blocks) == 2 else "Two or more"
+        parts.append(_day(20, y - 9, [3, 3], palettes, theme))
+        parts.append(f'<text x="38" y="{y}"><tspan class="b">{name}</tspan>'
+                     f'<tspan class="m" dx="8">{plural(both, "days")}</tspan></text>')
+        summary.append(f"{name}: {plural(both, 'days')}.")
+    if any(None in levels.values() for levels in all_levels):
+        parts += [_text(width - RIGHT, y, "No data yet", "s", "end"),
+                  _cell(width - RIGHT - 78, y - 9, None, [], theme)]
+    return _document(width, y + 18, f"{' and '.join(labels)} activity", " ".join(summary), theme, parts)
