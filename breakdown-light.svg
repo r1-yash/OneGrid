@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="807" height="352" viewBox="0 0 807 352" role="img" aria-labelledby="t d">
 <title id="t">Activity by source: GitHub, LeetCode</title>
-<desc id="d">GitHub: 137 active days, 572 contributions. LeetCode: 197 active days, 726 submissions.</desc>
+<desc id="d">GitHub: 137 active days, 573 contributions. LeetCode: 197 active days, 726 submissions.</desc>
 <style>text{font:12px -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif;fill:#1f2328}.s{font-size:11px;fill:#59636e}.m{fill:#59636e}.h{font-size:14px;font-weight:600}.n{font-size:22px;font-weight:600}</style>
 <rect x=".5" y=".5" width="806" height="351" rx="6" fill="#ffffff" stroke="#d1d9e0"/>
-<text x="20" y="30"><tspan class="h">GitHub</tspan><tspan class="m" dx="8">137 active days · 572 contributions</tspan></text>
+<text x="20" y="30"><tspan class="h">GitHub</tspan><tspan class="m" dx="8">137 active days · 573 contributions</tspan></text>
 <text x="775" y="30" class="s">7+</text>
 <rect x="760" y="21" width="11" height="11" rx="2" fill="#216e39"/>
 <text x="731" y="30" class="s">4–6</text>
@@ -399,7 +399,7 @@
 <rect x="776" y="96" width="11" height="11" rx="2" fill="#9be9a8"/>
 <rect x="776" y="110" width="11" height="11" rx="2" fill="#ebedf0"/>
 <rect x="776" y="124" width="11" height="11" rx="2" fill="#ebedf0"/>
-<rect x="776" y="138" width="11" height="11" rx="2" fill="#40c463"/>
+<rect x="776" y="138" width="11" height="11" rx="2" fill="#30a14e"/>
 <text x="20" y="202"><tspan class="h">LeetCode</tspan><tspan class="m" dx="8">197 active days · 726 submissions</tspan></text>
 <text x="775" y="202" class="s">7+</text>
 <rect x="760" y="193" width="11" height="11" rx="2" fill="#85400a"/>
